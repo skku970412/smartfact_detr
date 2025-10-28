@@ -8,6 +8,12 @@
 **/__pycache__/**
 .ipynb_checkpoints/
 datasets/data/
+.venv/
+venv/
+env/
+data/
+outputs/
+logs/
 experiment-*
 *.tmp
 *.pkl
