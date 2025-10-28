@@ -8,12 +8,15 @@
 **/__pycache__/**
 .ipynb_checkpoints/
 datasets/data/
+.cache/
 .venv/
 venv/
 env/
 data/
 outputs/
 logs/
+checkpoints/
+wandb/
 experiment-*
 *.tmp
 *.pkl
@@ -21,3 +24,17 @@ experiment-*
 .mypy_cache/*
 not_tracked_dir/
 .vscode
+
+# Large artifacts and archives
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.7z
+*.rar
+*.pt
+*.ckpt
+*.onnx
+*.npy
+*.npz
+*.log
