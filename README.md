@@ -174,3 +174,9 @@ PY
 
 - Carion et al., *End-to-End Object Detection with Transformers*, ECCV 2020.  
 - 공식 DETR 레포지터리: https://github.com/facebookresearch/detr
+
+---
+
+## smartfact_detr 참고
+
+이 저장소는 smartfact 프로젝트 실험을 위한 DETR 환경을 기반으로 합니다. 프로젝트 전용 설정이나 코드 변경 사항은 별도 브랜치나 PR로 관리하세요.
