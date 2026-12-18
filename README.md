@@ -1,14 +1,18 @@
-DETR (llama_young)
-==================
+# DETR ResNet-50 · COCO 2017 객체 검출
 
-이 포크는 원본 DETR 모델 코드를 유지하면서 최신 PyTorch 스택에서 바로 실행되도록 워크플로를 정리한 버전입니다. 아래 설명은 모두 `/home/work/llama_young/detr` 디렉터리 안에서 작업한다고 가정합니다.
+[공식 DETR 구현](https://github.com/facebookresearch/detr)을 바탕으로 COCO 2017 검증 이미지 5,000장을 평가한 기록입니다. 공개 체크포인트를 사용했을 때 전체 AP는 **0.4201**이었고, 작은 객체에서 가장 낮았습니다.
 
----
+| 평가 대상 | 전체 | 소형 | 중형 | 대형 |
+| --- | ---: | ---: | ---: | ---: |
+| AP (IoU 0.50~0.95) | 0.4201 | 0.2048 | 0.4583 | 0.6106 |
+
+[평가 보고서](report.md) · [실행 진입점](main.py) · [모델 구현](models/) · [라이선스](LICENSE)
+
+아래 예시는 저장소 루트에서 시작합니다. 이 버전의 `main.py`는 `--eval`을 처리하기 전에 학습용과 검증용 데이터셋을 모두 생성하므로 두 세트의 주석 파일이 필요합니다.
 
 ## 1. 환경 구성
 
 ```bash
-cd /home/work/llama_young/detr
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
@@ -17,7 +21,7 @@ pip install -r requirements.txt
 
 > 🔎 `torch`, `torchvision` GPU 패키지는 시스템 CUDA 버전에 맞춰 설치해야 합니다. 다른 CUDA 런타임이 필요하다면 https://pytorch.org/get-started/locally/ 에서 안내하는 wheel을 참고해 버전을 맞춰주세요.
 
-설치 확인:
+라이브러리와 GPU 인식 상태를 확인합니다.
 
 ```bash
 python - <<'PY'
@@ -35,7 +39,7 @@ PY
 ## 2. 데이터셋 구조
 
 ```
-/home/work/llama_young/detr
+.
 ├── data
 │   └── coco
 │       ├── annotations
@@ -48,11 +52,11 @@ PY
 
 1. COCO 2017 train/val 이미지와 annotation 압축 파일을 내려받습니다.
 2. 모든 압축을 `data/coco` 아래에서 해제합니다. 공간 확보가 필요하면 해제 후 zip 파일은 삭제하세요.
-3. 실험 시에는 항상 `--coco_path /home/work/llama_young/detr/data/coco` 를 인자로 전달합니다.
+3. 실험 시에는 항상 `--coco_path ./data/coco` 를 인자로 전달합니다.
 
 ---
 
-## 3. 빠른 평가 (논문 재현)
+## 3. COCO 검증 세트 평가
 
 ```bash
 source .venv/bin/activate
@@ -61,15 +65,11 @@ python main.py \
   --no_aux_loss \
   --eval \
   --resume https://dl.fbaipublicfiles.com/detr/detr-r50-e632da11.pth \
-  --coco_path /home/work/llama_young/detr/data/coco \
+  --coco_path ./data/coco \
   --output_dir outputs/eval_r50
 ```
 
-- `outputs/eval_r50/log.txt` 에는 지표와 설정이 기록됩니다.
-- `outputs/eval_r50/eval/latest.pth` 는 COCO 평가 결과를 직렬화한 파일입니다.
-- 실행이 정상이라면 `val2017` 기준 AP ≈ 42, AP50 ≈ 62가 출력되며 이는 원 논문의 Table 1과 동일합니다.
-
----
+평가 전용 모드에서는 `outputs/eval_r50/eval.pth`에 COCO 경계 상자 평가 결과가 저장됩니다. `log.txt`와 `eval/latest.pth`는 학습 루프에서 사용하는 경로입니다.
 
 ## 4. 학습 레시피
 
@@ -77,7 +77,7 @@ python main.py \
 
 ```bash
 python main.py \
-  --coco_path /home/work/llama_young/detr/data/coco \
+  --coco_path ./data/coco \
   --output_dir outputs/train_r50 \
   --epochs 300 \
   --batch_size 2
@@ -87,7 +87,7 @@ python main.py \
 
 ```bash
 python main.py \
-  --coco_path /home/work/llama_young/detr/data/coco \
+  --coco_path ./data/coco \
   --resume outputs/train_r50/checkpoint.pth
 ```
 
@@ -95,7 +95,7 @@ python main.py \
 
 ```bash
 torchrun --nproc_per_node=8 main.py \
-  --coco_path /home/work/llama_young/detr/data/coco \
+  --coco_path ./data/coco \
   --batch_size 2 \
   --epochs 300 \
   --output_dir outputs/train_r50_ddp
@@ -107,7 +107,7 @@ torchrun --nproc_per_node=8 main.py \
 
 ## 5. 추론 유틸리티
 
-단일 이미지를 대상으로 추론하고 시각화하는 예시:
+PIL로 읽을 수 있는 이미지를 `sample.jpg`로 준비합니다. 아래 예제는 Torch Hub에서 공식 사전 학습 모델을 불러와 클래스 점수와 경계 상자의 텐서 크기를 출력합니다.
 
 ```python
 from PIL import Image
@@ -117,7 +117,7 @@ from torchvision import transforms
 model = torch.hub.load("facebookresearch/detr:main", "detr_resnet50", pretrained=True)
 model.eval()
 
-image = Image.open("sample.jpg")
+image = Image.open("sample.jpg").convert("RGB")
 transform = transforms.Compose([
     transforms.Resize(800),
     transforms.ToTensor(),
@@ -125,37 +125,18 @@ transform = transforms.Compose([
 ])
 
 inputs = transform(image).unsqueeze(0)
-outputs = model(inputs)
+with torch.inference_mode():
+    outputs = model(inputs)
+print(outputs["pred_logits"].shape, outputs["pred_boxes"].shape)
 ```
 
-`util/plot_utils.py`를 참고하면 Matplotlib으로 결과를 쉽게 그릴 수 있습니다.
+경계 상자는 중심 좌표와 폭, 높이 형식입니다. 시각화할 때는 원본 이미지 크기에 맞춰 변환합니다.
 
 ---
 
-## 6. 내보내기(ONNX 등)
+## 6. 결과 비교
 
-```bash
-python main.py \
-  --eval \
-  --resume path/to/checkpoint.pth \
-  --coco_path /home/work/llama_young/detr/data/coco \
-  --output_dir outputs/export_test
-
-python - <<'PY'
-import torch, onnx
-from models.detr import build
-from main import get_args_parser
-
-args = get_args_parser().parse_args([])
-model, _, _ = build(args)
-dummy = torch.randn(1, 3, 800, 800)
-torch.onnx.export(model, dummy, "detr.onnx", opset_version=17)
-PY
-```
-
-`onnxruntime`는 내보낸 모델을 검증하기 위해 `requirements.txt`에 포함돼 있습니다.
-
----
+동일한 검증 세트와 체크포인트를 사용하고, 전체 AP와 크기별 AP를 함께 기록합니다. 위 표의 0.4201은 백분율로 42.01에 해당합니다.
 
 ## 7. 트러블슈팅
 
@@ -174,9 +155,3 @@ PY
 
 - Carion et al., *End-to-End Object Detection with Transformers*, ECCV 2020.  
 - 공식 DETR 레포지터리: https://github.com/facebookresearch/detr
-
----
-
-## smartfact_detr 참고
-
-이 저장소는 smartfact 프로젝트 실험을 위한 DETR 환경을 기반으로 합니다. 프로젝트 전용 설정이나 코드 변경 사항은 별도 브랜치나 PR로 관리하세요.
